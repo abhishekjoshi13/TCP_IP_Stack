@@ -1,2 +1,22 @@
+
+# Object files
 *.o
+
+# Compiled executables
 tcp_ip_stack
+packet_cli
+tcp_ip_stack_sanitized
+
+# macOS debugging symbols
+*.dSYM/
+
+# Python virtual environments
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# macOS system files
+.DS_Store
