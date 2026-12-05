@@ -1,0 +1,39 @@
+
+name: TCP/IP Stack CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up GCC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential
+
+      - name: Clean previous builds
+        run: make clean
+
+      - name: Build main application
+        run: make
+
+      - name: Run automated tests
+        run: make test
+
+      - name: Build packet CLI
+        run: make cli
+
+      - name: Build and run sanitizer tests
+        run: make sanitize
