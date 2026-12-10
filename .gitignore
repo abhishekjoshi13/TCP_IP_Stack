@@ -20,3 +20,10 @@ __pycache__/
 
 # macOS system files
 .DS_Store
+
+# Dashboard virtual environment
+.venv_dashboard/
+
+# Shared libraries
+*.dylib
+*.so

@@ -1,6 +1,6 @@
-
 CC = gcc
 CFLAGS = -std=c99 -Wall -Wextra -Wpedantic -g
+PYTHON ?= python3
 
 TARGET = tcp_ip_stack
 CLI_TARGET = packet_cli
@@ -10,7 +10,7 @@ SOURCES = main.c tcp_ip_stack.c
 CLI_SOURCES = packet_cli.c tcp_ip_stack.c
 HEADERS = tcp_ip_stack.h
 
-.PHONY: all run test cli sanitize clean
+.PHONY: all run test cli python-test sanitize clean
 
 all: $(TARGET)
 
@@ -25,8 +25,13 @@ run: $(TARGET)
 
 test: $(TARGET)
 	./$(TARGET)
+	$(PYTHON) -m unittest discover -s tests -v
+
+python-test:
+	$(PYTHON) -m unittest discover -s tests -v
 
 cli: $(CLI_TARGET)
+	./$(CLI_TARGET)
 
 sanitize: $(SOURCES) $(HEADERS)
 	$(CC) $(CFLAGS) -O1 -fsanitize=address,undefined -fno-omit-frame-pointer $(SOURCES) -o $(SANITIZER_TARGET)
