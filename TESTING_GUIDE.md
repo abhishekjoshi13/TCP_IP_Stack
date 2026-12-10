@@ -1,156 +1,69 @@
 
 # TCP/IP Stack Testing Guide
 
-This guide explains how to build and test the educational
-TCP/IP stack implemented in C.
+This guide explains how to build, test, and run the educational TCP/IP packet-processing project.
 
-The project processes sample packets in memory. It does not
-send packets over a real network interface.
+The project processes supplied sample Ethernet frames in memory. It does not capture packets from a real network interface or transmit packets over a network.
 
 ## 1. Requirements
 
-You need:
+For the C engine:
 
 - GCC or a compatible C compiler
 - GNU Make
 - C99 support
 
-For sanitizer testing, your compiler must also support
-AddressSanitizer and UndefinedBehaviorSanitizer.
+For the Python dashboard:
 
-## 2. Build the Project
+- Python 3.12 recommended
+- Streamlit
+- macOS for the current C shared-library integration
 
-From the repository directory, run:
+For sanitizer testing, the compiler must support AddressSanitizer and UndefinedBehaviorSanitizer.
+
+## 2. Build the C Engine
+
+From the repository root, run:
 
 ```bash
 make
 ```
 
-This compiles:
+This builds the `tcp_ip_stack` executable from `main.c` and `tcp_ip_stack.c`.
 
-- `main.c`
-- `tcp_ip_stack.c`
-
-The resulting executable is:
-
-```text
-tcp_ip_stack
-```
-
-## 3. Run the Demonstration
-
-Run:
+To run the demonstration:
 
 ```bash
 make run
 ```
 
-The program initializes the stack with:
+The demonstration initializes the stack and submits sample Ethernet frames to the packet processor.
 
-```text
-192.168.1.1
-```
+## 3. Run Automated Tests
 
-It then executes the built-in parser and checksum tests
-and submits sample Ethernet frames to the packet processor.
-
-## 4. Run the Built-in Tests
-
-Run:
+Run the C demonstration and Python unit tests together:
 
 ```bash
 make test
 ```
 
-### IPv4 Parser Tests
+If you want to use the project's dashboard virtual environment:
 
-The current test program checks:
+```bash
+make test PYTHON=./.venv_dashboard/bin/python
+```
 
-| Input | Expected result |
-|---|---|
-| `192.168.1.1` | Valid |
-| `127.0.0.1` | Valid |
-| `192.168.1.256` | Rejected |
-| `192.168.1` | Rejected |
-| `192.168.1.1abc` | Rejected |
-| Null input | Rejected |
+Run only the Python packet-inspector tests:
 
-These cases use explicit pass/fail assertions.
+```bash
+python3 -m unittest discover -s tests -v
+```
 
-### Checksum Tests
+The current Python test suite contains six unit tests for packet decoding. The C test executable reports its explicit assertion totals.
 
-The checksum tests cover:
+A passing test run verifies only the cases currently covered. It does not imply complete protocol conformance.
 
-- Odd-length input.
-- Validation of a packet containing its calculated checksum.
-- Null input.
-- Empty input.
-
-These cases also use explicit pass/fail assertions.
-
-## 5. Packet Processing Demonstrations
-
-The program constructs and submits sample packets.
-
-### ARP
-
-A sample ARP request is constructed with:
-
-- Ethernet frame header.
-- Ethernet/IPv4 ARP header.
-- Sender MAC and sender IP.
-- Local destination IP.
-
-The packet is submitted to `process_frame()`.
-
-### ICMP
-
-A sample IPv4 packet containing an ICMP echo request is
-constructed.
-
-The demonstration exercises:
-
-- IPv4 header validation.
-- IPv4 checksum verification.
-- ICMP checksum verification.
-- ICMP echo-request processing.
-- Echo-reply preparation.
-
-The reply is prepared in memory and is not transmitted.
-
-### TCP
-
-A sample IPv4 packet containing a TCP header and payload
-is constructed.
-
-The demonstration exercises:
-
-- IPv4 validation.
-- TCP minimum-header validation.
-- TCP data-offset validation.
-- Port and flag extraction.
-- Payload display.
-
-It does not establish a real TCP connection.
-
-## 6. Malformed Packet Demonstrations
-
-The program also submits malformed inputs.
-
-Current examples include:
-
-- An Ethernet frame shorter than the Ethernet header.
-- A null Ethernet frame pointer.
-- An IPv4 packet whose total length is smaller than its header.
-- An IPv4 packet whose total length exceeds the received data.
-- An IPv4 packet with an invalid header length.
-
-These are currently smoke tests. They submit the malformed
-packets and allow the packet processor to handle them, but
-they do not yet contain individual automated pass/fail
-assertions for every rejection case.
-
-## 7. Sanitizer Testing
+## 4. Build and Run Sanitizer Tests
 
 Run:
 
@@ -158,18 +71,91 @@ Run:
 make sanitize
 ```
 
-This builds the program with:
+This builds and executes the C program with:
 
 - AddressSanitizer
 - UndefinedBehaviorSanitizer
 
-These tools can help identify memory errors and certain
-forms of undefined behavior during execution.
+Sanitizers can help identify memory errors and certain forms of undefined behavior in the exercised code paths.
 
-If your compiler does not support these sanitizers, use
-the normal build and test commands instead.
+## 5. Build the Python-C Bridge (macOS)
 
-## 8. Clean Generated Files
+The dashboard loads the C engine through Python `ctypes`.
+
+Build the macOS dynamic library from the repository root:
+
+```bash
+gcc -dynamiclib -std=c99 -Wall -Wextra -Wpedantic -g tcp_ip_stack.c bridge/stack_bridge.c -o bridge/libtcpstack.dylib
+```
+
+The expected output is:
+
+```text
+bridge/libtcpstack.dylib
+```
+
+This command is for macOS. The current Python backend expects this macOS dynamic-library build; other operating systems are not currently configured.
+
+## 6. Run the Streamlit Dashboard
+
+Create and activate a virtual environment if you do not already have one:
+
+```bash
+python3 -m venv .venv_dashboard
+source .venv_dashboard/bin/activate
+python -m pip install streamlit
+```
+
+Build the C shared library using the command in Section 5, then launch the dashboard:
+
+```bash
+python -m streamlit run app.py
+```
+
+Open the local URL printed by Streamlit in your browser (normally `http://localhost:8501`).
+
+The dashboard lets you:
+
+- Configure a local IPv4 address.
+- Submit a hexadecimal Ethernet frame.
+- Load a sample ARP request.
+- Inspect decoded packet headers.
+- View the C engine's processing result.
+- Inspect the ARP cache.
+
+A successful submission means the frame reached the C processing function. It does not mean that a real network packet was accepted or transmitted.
+
+## 7. Packet-Processing Coverage
+
+The current implementation includes selected functionality for:
+
+- Ethernet frame parsing and protocol identification.
+- ARP request parsing, ARP cache updates, and in-memory ARP reply preparation.
+- IPv4 header validation and header checksum verification.
+- ICMP Echo Request processing and in-memory Echo Reply preparation.
+- TCP header inspection, including ports, flags, data offset, and payload display.
+- Python-side decoding of Ethernet, ARP, IPv4, ICMP, and TCP headers.
+
+The Python packet inspector is a separate decoding layer. Its output does not replace the C engine's protocol validation.
+
+## 8. Current Limitations
+
+This is an educational packet-processing simulation, not a production network stack.
+
+It currently does not provide:
+
+- Real network-interface packet capture.
+- Real packet transmission.
+- A complete TCP connection state machine or TCP handshake.
+- TCP checksum verification.
+- UDP processing.
+- IPv4 fragment reassembly.
+- HTTP or web-server functionality.
+- Cross-platform shared-library integration.
+
+ARP and ICMP replies are prepared in memory only. TCP packets are inspected; no real TCP connection is established.
+
+## 9. Clean Generated C Binaries
 
 Run:
 
@@ -177,34 +163,6 @@ Run:
 make clean
 ```
 
-This removes the generated executable and sanitizer executable.
+This removes the generated C executable, CLI executable, sanitizer executable, and object files covered by the Makefile clean target.
 
-## 9. Interpreting Test Results
-
-The current test summary reports the number of explicit
-assertions passed and failed.
-
-A successful assertion count does not mean that every
-protocol behavior has been fully verified.
-
-In particular, ARP, ICMP, TCP, and malformed packet
-demonstrations need more dedicated assertions before
-they can be considered comprehensive automated tests.
-
-## 10. Scope of This Project
-
-The implementation is an educational packet-processing
-simulation.
-
-It currently does not provide:
-
-- Real network-interface communication.
-- Real packet transmission.
-- IPv4 fragment reassembly.
-- TCP checksum verification.
-- A complete TCP connection state machine.
-- UDP processing.
-- HTTP or web-server functionality.
-
-Testing should therefore focus on the implemented packet
-parsing, validation, checksum, and demonstration behavior.
+It does not remove the Python virtual environment or the compiled bridge library.
