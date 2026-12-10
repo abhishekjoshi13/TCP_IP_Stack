@@ -33,7 +33,7 @@ jobs:
         run: make test
 
       - name: Build packet CLI
-        run: make cli
+        run: make packet_cli
 
       - name: Build and run sanitizer tests
         run: make sanitize
