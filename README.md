@@ -1,6 +1,6 @@
 # TCP/IP Stack Analyzer
 
-An educational TCP/IP packet-processing project built using **C, Python ctypes, and Streamlit**.
+A TCP/IP packet-processing project built using **C, Python ctypes, and Streamlit**.
 
 The project implements selected Ethernet, ARP, IPv4, ICMP, and TCP packet-processing functionality in C, with a Python integration layer and an interactive dashboard for packet inspection.
 
